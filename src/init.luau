@@ -26,6 +26,8 @@
 
 local FN_MARKER = newproxy()
 local THREAD_MARKER = newproxy()
+local INSTANCE_MARKER = newproxy()
+local CONNECTION_MARKER = newproxy()
 
 local Cull = {}
 Cull.ClassName = "Cull"
@@ -69,9 +71,9 @@ local function getObjectCleanupMethod(object: any): (any?, string?)
 	local objType = typeof(object)
 
 	if objType == "Instance" then
-		return "Destroy"
+		return INSTANCE_MARKER
 	elseif objType == "RBXScriptConnection" then
-		return "Disconnect"
+		return CONNECTION_MARKER
 	elseif objType == "function" then
 		return FN_MARKER
 	elseif objType == "table" then
@@ -229,21 +231,19 @@ function Cull.Extend(self: Cull): Cull
 	return self:Add(Cull.new(), "Destroy")
 end
 
-local function clean(object: any, method: any)
-	local objType = typeof(object)
-
-	if objType == "Instance" and method == "Destroy" then
+local function cleanObject(object: any, method: any)
+	if method == INSTANCE_MARKER then
 		object:Destroy()
-	elseif objType == "RBXScriptConnection" and method == "Disconnect" then
+	elseif method == CONNECTION_MARKER then
 		object:Disconnect()
 	elseif method == FN_MARKER then
-		task.spawn(xpcall, object, onError)
+		object()
 	elseif method == THREAD_MARKER then
 		if coroutine.running() == object or not pcall(task.cancel, object) then
 			task.defer(task.cancel, object)
 		end
-	else
-		task.spawn(xpcall, object[method], onError, object)
+	elseif method then
+		object[method](object)
 	end
 end
 
@@ -256,7 +256,7 @@ local function runCleanup(self: Cull, objects: { [any]: any }, n: number)
 		self._i = i
 
 		if method then
-			clean(object, method)
+			cleanObject(object, method)
 		end
 	end
 end
@@ -357,7 +357,7 @@ function Cull.Remove(self: Cull, key: any): boolean
 	local object, method = objects[index], objects[index + 1]
 	detach(self, key, index)
 
-	local ok, err = pcall(clean, object, method)
+	local ok, err = pcall(cleanObject, object, method)
 	if not ok then
 		onError(err)
 	end
