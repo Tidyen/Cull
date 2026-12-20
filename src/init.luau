@@ -133,7 +133,7 @@ local function clean(object: any, method: any)
 	elseif method == "Disconnect" then
 		object:Disconnect()
 	elseif method == FN_MARKER then
-		object()
+		task.spawn(xpcall, object, onError)
 	elseif method == THREAD_MARKER then
 		if coroutine.running() == object or not pcall(task.cancel, object) then
 			task.defer(task.cancel, object)
