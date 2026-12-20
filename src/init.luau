@@ -3,7 +3,7 @@
 
 -- Cull
 -- yoheiyayoi
--- December 21, 2026 (v1.0.0)
+-- December 20, 2026 (v1.1.0)
 
 --[=[
 	@class Cull
@@ -37,6 +37,7 @@ type CullObject = {
 	_i: number,
 	_objects: { [any]: any },
 	_keys: { [any]: number },
+	_set: { [any]: true },
 	_cleaning: boolean,
 }
 
@@ -51,6 +52,7 @@ function Cull.new(): Cull
 	self._n = 0
 	self._objects = {}
 	self._keys = {}
+	self._set = {}
 	self._cleaning = false
 
 	return (self :: any)
@@ -132,28 +134,42 @@ end
 	cull:Add(Instance.new("Sound"), nil, "Music") -- store under a key
 	```
 ]=]
-function Cull.Add<T>(self: Cull, object: T, cleanupMethod: string?, key: any?): T
+function Cull.Add<T>(self: Cull, object: T, cleanupMethod: string?, key: string?): T
 	if self._cleaning then
 		error("Cannot call Cull:Add() while cleaning", 2)
 	end
 
-	local method = if cleanupMethod then cleanupMethod else getObjectCleanupMethod(object)
-
-	-- adding with an existing key replaces (and cleans) the old object
-	if key ~= nil and self._keys[key] then
-		self:Remove(key)
+	if object == nil then
+		error("Cull:Add() failed because object is nil", 2)
 	end
+
+	if self._set[object] then
+		error(`Cull:Add() failed because object {tostring(object)} is already added`, 2)
+	end
+
+	if key ~= nil then
+		if typeof(key) ~= "string" then
+			error(`Cull:Add() failed because key {tostring(key)} is not a string`, 2)
+		elseif key == "" then
+			error("Cull:Add() failed because key is an empty string", 2)
+		elseif self._keys[key] then
+			error(`Cull:Add() failed because key {key} is already in use`, 2)
+		end
+	end
+
+	local method = if cleanupMethod then cleanupMethod else getObjectCleanupMethod(object)
 
 	local objects, n = self._objects, self._n
 	objects[n + 1] = object
 	objects[n + 2] = method
 	self._n = n + 2
+	self._set[object] = true
 
 	if key ~= nil then
 		self._keys[key] = n + 1
 	end
 
-	return object
+	return object :: T
 end
 
 --[=[
@@ -364,6 +380,7 @@ end
 ]=]
 function Cull.Destroy(self: Cull)
 	if self._cleaning then
+		warn("Cull:Destroy() called while cleaning. This will not destroy the Cull.")
 		return
 	end
 
