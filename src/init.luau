@@ -127,7 +127,7 @@ end
 	| `table` | `:Disconnect()`, `:Destroy()` or `:destroy()` |
 	| any `cleanupMethod` | `object:<cleanupMethod>()` |
 
-	If `key` is already in use, the old object is cleaned up and replaced.
+	If `key` is already in use, it will not be added and a warning is logged.
 
 	```lua
 	local part = cull:Add(Instance.new("Part"))
