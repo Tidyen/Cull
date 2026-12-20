@@ -4,6 +4,7 @@ description = "🧹 Roblox cleanup library. ⚡ Ultra fast and safer Janitor/Tro
 version = "1.0.0"
 license = "MIT"
 authors = ["yohei_yayoi"]
+repository = "https://github.com/yoheiyayoi/Cull"
 registry = "https://github.com/UpliftGames/wally-index"
 realm = "shared"
 
