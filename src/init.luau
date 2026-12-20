@@ -37,7 +37,6 @@ type CullObject = {
 	_i: number,
 	_objects: { [any]: any },
 	_keys: { [any]: number },
-	_set: { [any]: true },
 	_cleaning: boolean,
 }
 
@@ -52,7 +51,6 @@ function Cull.new(): Cull
 	self._n = 0
 	self._objects = {}
 	self._keys = {}
-	self._set = {}
 	self._cleaning = false
 
 	return (self :: any)
@@ -66,7 +64,8 @@ local function onError(err: any)
 	warn(`Cull Cleanup failed: {debug.traceback(tostring(err), 2)}`)
 end
 
-local function getObjectCleanupMethod(object: any): string
+-- Returns the cleanup method, or nil plus a reason message on failure
+local function getObjectCleanupMethod(object: any): (any?, string?)
 	local objType = typeof(object)
 
 	if objType == "Instance" then
@@ -83,12 +82,12 @@ local function getObjectCleanupMethod(object: any): string
 		elseif type(object.destroy) == "function" then
 			return "destroy"
 		end
-		error(`Unable to cleanup {object}: missing cleanup method`, 3)
+		return nil, `Unable to cleanup {object}: missing cleanup method`
 	elseif objType == "thread" then
 		return THREAD_MARKER
 	end
 
-	error(`Failed to get cleanup function for object {objType}: {tostring(object)}`, 3)
+	return nil, `Failed to get cleanup function for object {objType}: {tostring(object)}`
 end
 
 --// main
@@ -116,6 +115,8 @@ end
 	@param key any? -- Optional key to find the object later
 	@return object: any
 	Adds an object to the Cull and returns it.
+	If the object can't be added, a warning is logged and the object is
+	returned without being tracked.
 
 	| Type | Cleanup |
 	| ---- | ------- |
@@ -136,34 +137,43 @@ end
 ]=]
 function Cull.Add<T>(self: Cull, object: T, cleanupMethod: string?, key: string?): T
 	if self._cleaning then
-		error("Cannot call Cull:Add() while cleaning", 2)
+		warn("Cannot call Cull:Add() while cleaning", debug.traceback("", 2))
+		return object
 	end
 
 	if object == nil then
-		error("Cull:Add() failed because object is nil", 2)
-	end
-
-	if self._set[object] then
-		error(`Cull:Add() failed because object {tostring(object)} is already added`, 2)
+		warn("Cull:Add() failed because object is nil", debug.traceback("", 2))
+		return object :: T
 	end
 
 	if key ~= nil then
 		if typeof(key) ~= "string" then
-			error(`Cull:Add() failed because key {tostring(key)} is not a string`, 2)
+			warn(`Cull:Add() failed because key {tostring(key)} is not a string`, debug.traceback("", 2))
+			return object :: T
 		elseif key == "" then
-			error("Cull:Add() failed because key is an empty string", 2)
+			warn("Cull:Add() failed because key is an empty string", debug.traceback("", 2))
+			return object :: T
 		elseif self._keys[key] then
-			error(`Cull:Add() failed because key {key} is already in use`, 2)
+			warn(`Cull:Add() failed because key {key} is already in use`, debug.traceback("", 2))
+			return object :: T
 		end
 	end
 
-	local method = if cleanupMethod then cleanupMethod else getObjectCleanupMethod(object)
+	local method, reason
+	if cleanupMethod then
+		method = cleanupMethod
+	else
+		method, reason = getObjectCleanupMethod(object)
+		if not method then
+			warn(reason, debug.traceback("", 2))
+			return object :: T
+		end
+	end
 
 	local objects, n = self._objects, self._n
 	objects[n + 1] = object
 	objects[n + 2] = method
 	self._n = n + 2
-	self._set[object] = true
 
 	if key ~= nil then
 		self._keys[key] = n + 1
@@ -193,7 +203,8 @@ end
 ]=]
 function Cull.Clone<T>(self: Cull, object: T): T
 	if self._cleaning then
-		error("Cannot call Cull:Clone() while cleaning", 2)
+		warn("Cannot call Cull:Clone() while cleaning", debug.traceback("", 2))
+		return nil :: any
 	end
 
 	return self:Add((object :: Instance):Clone())
@@ -211,16 +222,19 @@ end
 ]=]
 function Cull.Extend(self: Cull): Cull
 	if self._cleaning then
-		error("Cannot call Cull:Extend() while cleaning", 2)
+		warn("Cannot call Cull:Extend() while cleaning", debug.traceback("", 2))
+		return nil :: any
 	end
 
 	return self:Add(Cull.new(), "Destroy")
 end
 
 local function clean(object: any, method: any)
-	if method == "Destroy" then
+	local objType = typeof(object)
+
+	if objType == "Instance" and method == "Destroy" then
 		object:Destroy()
-	elseif method == "Disconnect" then
+	elseif objType == "RBXScriptConnection" and method == "Disconnect" then
 		object:Disconnect()
 	elseif method == FN_MARKER then
 		task.spawn(xpcall, object, onError)
@@ -229,7 +243,7 @@ local function clean(object: any, method: any)
 			task.defer(task.cancel, object)
 		end
 	else
-		object[method](object)
+		task.spawn(xpcall, object[method], onError, object)
 	end
 end
 
@@ -287,7 +301,8 @@ end
 ]=]
 function Cull.Connect(self: Cull, signal: any, fn: (...any) -> ())
 	if self._cleaning then
-		error("Cannot call Cull:Connect() while cleaning", 2)
+		warn("Cannot call Cull:Connect() while cleaning", debug.traceback("", 2))
+		return nil
 	end
 
 	return self:Add(signal:Connect(fn))
@@ -296,7 +311,7 @@ end
 --[=[
 	@param ins Instance
 	Destroys the Cull automatically when `ins` is destroyed.
-	Errors if `ins` is not a descendant of `game`.
+	Warns and does nothing if `ins` is not a descendant of `game`.
 
 	```lua
 	cull:AttachToInstance(script.Parent)
@@ -304,9 +319,11 @@ end
 ]=]
 function Cull.AttachToInstance(self: Cull, ins: Instance)
 	if self._cleaning then
-		error("Cannot call Cull:AttachToInstance() while cleaning", 2)
+		warn("Cannot call Cull:AttachToInstance() while cleaning", debug.traceback("", 2))
+		return nil
 	elseif not ins:IsDescendantOf(game) then
-		error("Instance is not a descendant of the game hierarchy", 2)
+		warn("Instance is not a descendant of the game hierarchy", debug.traceback("", 2))
+		return nil
 	end
 
 	return self:Connect(ins.Destroying, function()
@@ -327,7 +344,8 @@ end
 ]=]
 function Cull.Remove(self: Cull, key: any): boolean
 	if self._cleaning then
-		error("Cannot call Cull:Remove() while cleaning", 2)
+		warn("Cannot call Cull:Remove() while cleaning", debug.traceback("", 2))
+		return false
 	end
 
 	local index = self._keys[key]
@@ -360,7 +378,8 @@ end
 ]=]
 function Cull.Pop(self: Cull, key: any): any?
 	if self._cleaning then
-		error("Cannot call Cull:Pop() while cleaning", 2)
+		warn("Cannot call Cull:Pop() while cleaning", debug.traceback("", 2))
+		return nil
 	end
 
 	local index = self._keys[key]
