@@ -1,6 +1,29 @@
 --!optimize 2
 --!strict
 
+-- Cull
+-- yoheiyayoi
+-- December 21, 2026 (v1.0.0)
+
+--[=[
+	@class Cull
+	Tracks objects (instances, connections, functions, threads, tables)
+	and cleans them all up at once.
+
+	```lua
+	local cull = Cull.new()
+
+	cull:Add(Instance.new("Part")) -- destroyed on clean
+	cull:Add(workspace.ChildAdded:Connect(print)) -- disconnected on clean
+	cull:Connect(workspace.ChildAdded, print) -- disconnected on clean (short version of above)
+	cull:Add(function() print("bye") end) -- called on clean
+	cull:Add(task.spawn(longLoop)) -- cancelled on clean
+
+	cull:Clean() -- cleans everything, Cull can be reused after
+	cull:Destroy() -- cleans everything, Cull can NOT be reused
+	```
+]=]
+
 local FN_MARKER = newproxy()
 local THREAD_MARKER = newproxy()
 
@@ -19,6 +42,10 @@ type CullObject = {
 
 export type Cull = typeof(setmetatable({} :: CullObject, Cull))
 
+--[=[
+	@return Cull
+	Constructs a new Cull.
+]=]
 function Cull.new(): Cull
 	local self = setmetatable({}, Cull)
 	self._n = 0
@@ -81,6 +108,30 @@ local function detach(self: Cull, key: any, index: number)
 	self._n = n
 end
 
+--[=[
+	@param object any -- Object to track
+	@param cleanupMethod string? -- Optional cleanup method name override
+	@param key any? -- Optional key to find the object later
+	@return object: any
+	Adds an object to the Cull and returns it.
+
+	| Type | Cleanup |
+	| ---- | ------- |
+	| `Instance` | `object:Destroy()` |
+	| `RBXScriptConnection` | `object:Disconnect()` |
+	| `function` | `object()` (run in its own thread) |
+	| `thread` | `task.cancel(object)` |
+	| `table` | `:Disconnect()`, `:Destroy()` or `:destroy()` |
+	| any `cleanupMethod` | `object:<cleanupMethod>()` |
+
+	If `key` is already in use, the old object is cleaned up and replaced.
+
+	```lua
+	local part = cull:Add(Instance.new("Part"))
+	cull:Add(someTable, "DoSomething")      -- calls someTable:DoSomething()
+	cull:Add(Instance.new("Sound"), nil, "Music") -- store under a key
+	```
+]=]
 function Cull.Add<T>(self: Cull, object: T, cleanupMethod: string?, key: any?): T
 	if self._cleaning then
 		error("Cannot call Cull:Add() while cleaning", 2)
@@ -105,12 +156,25 @@ function Cull.Add<T>(self: Cull, object: T, cleanupMethod: string?, key: any?): 
 	return object
 end
 
+--[=[
+	@param key any
+	@return any?
+	Returns the object stored under `key`, or `nil`.
+
+	```lua
+	cull:Add(sound, nil, "Music")
+	cull:Get("Music"):Play()
+	```
+]=]
 function Cull.Get(self: Cull, key: any): any?
 	local index = self._keys[key]
 	return index and self._objects[index]
 end
 
-
+--[=[
+	Clones the instance and adds the clone. Shorthand for
+	`cull:Add(instance:Clone())`.
+]=]
 function Cull.Clone<T>(self: Cull, object: T): T
 	if self._cleaning then
 		error("Cannot call Cull:Clone() while cleaning", 2)
@@ -119,6 +183,16 @@ function Cull.Clone<T>(self: Cull, object: T): T
 	return self:Add((object :: Instance):Clone())
 end
 
+--[=[
+	@return Cull
+	Creates a new Cull and adds it to this one. Cleaning the parent
+	cleans the child too. Does NOT copy any objects.
+
+	```lua
+	local sub = cull:Extend()
+	cull:Clean() -- also cleans `sub`
+	```
+]=]
 function Cull.Extend(self: Cull): Cull
 	if self._cleaning then
 		error("Cannot call Cull:Extend() while cleaning", 2)
@@ -157,6 +231,11 @@ local function runCleanup(self: Cull, objects: { [any]: any }, n: number)
 	end
 end
 
+--[=[
+	Cleans up everything in the Cull, in the order it was added.
+	Errors in one cleanup are warned, and the rest still run.
+	The Cull can be used again afterwards.
+]=]
 function Cull.Clean(self: Cull)
 	if self._cleaning then
 		return
@@ -177,6 +256,19 @@ function Cull.Clean(self: Cull)
 	self._cleaning = false
 end
 
+--[=[
+	@param signal RBXScriptSignal
+	@param fn (...any) -> ()
+	@return RBXScriptConnection
+	Connects `fn` to `signal` and adds the connection.
+	Shorthand for `cull:Add(signal:Connect(fn))`.
+
+	```lua
+	cull:Connect(workspace.ChildAdded, function(child)
+		print(child.Name)
+	end)
+	```
+]=]
 function Cull.Connect(self: Cull, signal: any, fn: (...any) -> ())
 	if self._cleaning then
 		error("Cannot call Cull:Connect() while cleaning", 2)
@@ -185,6 +277,15 @@ function Cull.Connect(self: Cull, signal: any, fn: (...any) -> ())
 	return self:Add(signal:Connect(fn))
 end
 
+--[=[
+	@param ins Instance
+	Destroys the Cull automatically when `ins` is destroyed.
+	Errors if `ins` is not a descendant of `game`.
+
+	```lua
+	cull:AttachToInstance(script.Parent)
+	```
+]=]
 function Cull.AttachToInstance(self: Cull, ins: Instance)
 	if self._cleaning then
 		error("Cannot call Cull:AttachToInstance() while cleaning", 2)
@@ -197,7 +298,17 @@ function Cull.AttachToInstance(self: Cull, ins: Instance)
 	end)
 end
 
--- remove by key AND run its cleanup
+--[=[
+	@param key any
+	@return boolean
+	Removes the object stored under `key` AND cleans it up.
+	Returns `false` if the key doesn't exist.
+
+	```lua
+	cull:Add(sound, nil, "Music")
+	cull:Remove("Music") -- sound is destroyed
+	```
+]=]
 function Cull.Remove(self: Cull, key: any): boolean
 	if self._cleaning then
 		error("Cannot call Cull:Remove() while cleaning", 2)
@@ -220,7 +331,17 @@ function Cull.Remove(self: Cull, key: any): boolean
 	return true
 end
 
--- remove by key WITHOUT cleanup, returns the object
+--[=[
+	@param key any
+	@return any?
+	Removes the object stored under `key` WITHOUT cleaning it up, and
+	returns it. Use this when you want to take ownership back.
+
+	```lua
+	cull:Add(part, nil, "Part")
+	local part = cull:Pop("Part") -- part is still alive
+	```
+]=]
 function Cull.Pop(self: Cull, key: any): any?
 	if self._cleaning then
 		error("Cannot call Cull:Pop() while cleaning", 2)
@@ -237,6 +358,10 @@ function Cull.Pop(self: Cull, key: any): any?
 	return object
 end
 
+--[=[
+	Cleans everything, then makes the Cull unusable.
+	Use `Clean` instead if you want to reuse it.
+]=]
 function Cull.Destroy(self: Cull)
 	if self._cleaning then
 		return
