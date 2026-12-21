@@ -1,13 +1,10 @@
 <p align="center" style="display: flex; align-items: center; justify-content: center; gap: 12px; font-size: 32px; font-weight: bold;">
   <img src="https://m1r.ai/oYHYi.png" alt="Cull" width="50">
-  Cull
 </p>
 
-<p align="center">
-  🧹 Roblox cleanup library.⚡ Ultra fast and safer Janitor/Trove/Maid alternative.
-</p>
+# Cull
+🧹 Roblox cleanup library.⚡ Ultra fast and safer Janitor/Trove/Maid alternative.
 
-# Detail
 Inspiration from Broon, Trove
 
 [Broom](https://github.com/breadboardengineer1234/Broom) is great for performance, but not so great when it comes to safety, so I decided to make my own that fix many bugs.
