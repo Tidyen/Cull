@@ -199,3 +199,29 @@ tested on low-end laptop (ASUS TUF FX505DT with Ryzen 7 3750H)
 | Scythe | 12.62
 | Maid | 2.54
 | Janitor | 1.23
+
+# API Reference
+
+A quick overview of all available Cull methods.
+
+| Method | Description |
+|---|---|
+| `Cull.new()` | Creates a new Cull instance. |
+| `Cull:Add(object, cleanupMethod?, key?)` | Adds an object to Cull and optionally assigns a custom cleanup method and key. |
+| `Cull:Get(key)` | Returns the object stored under the specified key. |
+| `Cull:Clone(instance)` | Clones an Instance and adds the clone to Cull. |
+| `Cull:Extend()` | Creates a child Cull instance that gets cleaned up when the parent is cleaned. |
+| `Cull:Connect(signal, fn)` | Connects a function to an RBXScriptSignal and automatically tracks the connection. |
+| `Cull:AttachToInstance(instance)` | Automatically destroys Cull when the specified Instance is destroyed. |
+| `Cull:Remove(key)` | Removes and cleans up the object stored under the specified key. |
+| `Cull:Pop(key)` | Removes and returns an object without cleaning it up. |
+| `Cull:Clean()` | Cleans up all tracked objects. The Cull instance can be reused afterward. |
+| `Cull:Destroy()` | Cleans up all tracked objects and permanently destroys the Cull instance. |
+
+# About AI
+
+Just to clarify, Cull is not an AI Slop library. I wrote it myself, with some help from AI to improve performance and refine the code.
+
+The comments in the source code were also AI-written, but they're only there to explain what each function does and how to use it.
+
+And yes, I also use AI to fix my broken English grammar. 😂
