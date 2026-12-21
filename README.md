@@ -5,9 +5,13 @@
 # Cull
 🧹 Roblox cleanup library.⚡ Ultra fast and safer Janitor/Trove/Maid alternative.
 
-Inspiration from Broon, Trove
+Inspired by Broom and Trove.
 
-[Broom](https://github.com/breadboardengineer1234/Broom) is great for performance, but not so great when it comes to safety, so I decided to make my own that fix many bugs.
+[Broom](https://github.com/breadboardengineer1234/Broom) offers great performance, but I found some limitations in its reliability and lifecycle management. After encountering several issues while using existing cleanup libraries, I decided to create Cull to address them.
+
+- **GitHub:** https://github.com/yoheiyayoi/Cull
+- **Devforum:** [devforum link](https://devforum.roblox.com/t/cull-roblox-cleanup-library-ultra-fast-and-safer-janitortrovemaid-alternative/5042101)
+- **Roblox Creator Store:** [Get it here](https://create.roblox.com/store/asset/133217707761038)
 
 # Install
 Roblox Creator Store : [Get it here!](https://create.roblox.com/store/asset/133217707761038)
@@ -34,7 +38,7 @@ Cull = { name = "yoheiyayoi/cull", version = "^1.1.0", index = "wally" }
 wally = "https://github.com/UpliftGames/wally-index"
 ```
 
-# Using It
+# Quick Start
 ```luau
 local cull = Cull.new()
 
@@ -47,9 +51,28 @@ cull:Destroy() -- Cleans up and destroys the Cull instance
 -- Each function in the module also includes comments explaining how to use it
 ```
 
+# API Reference
+
+A quick overview of all available Cull methods.
+
+| Method | Description |
+|---|---|
+| `Cull.new()` | Creates a new Cull instance. |
+| `Cull:Add(object, cleanupMethod?, key?)` | Adds an object to Cull and optionally assigns a custom cleanup method and key. |
+| `Cull:Get(key)` | Returns the object stored under the specified key. |
+| `Cull:Clone(instance)` | Clones an Instance and adds the clone to Cull. |
+| `Cull:Extend()` | Creates a child Cull instance that gets cleaned up when the parent is cleaned. |
+| `Cull:Connect(signal, fn)` | Connects a function to an RBXScriptSignal and automatically tracks the connection. |
+| `Cull:AttachToInstance(instance)` | Automatically destroys Cull when the specified Instance is destroyed. |
+| `Cull:Remove(key)` | Removes and cleans up the object stored under the specified key. |
+| `Cull:Pop(key)` | Removes and returns an object without cleaning it up. |
+| `Cull:Clean()` | Cleans up all tracked objects. The Cull instance can be reused afterward. |
+| `Cull:Destroy()` | Cleans up all tracked objects and permanently destroys the Cull instance. |
+
 # Why use Cull?
 
 While using Broom and Trove, I encountered some issues that led me to create Cull.
+```
 
 ### 1. An error during cleanup stops the entire cleanup process
 
@@ -199,24 +222,6 @@ tested on low-end laptop (ASUS TUF FX505DT with Ryzen 7 3750H)
 | Scythe | 12.62
 | Maid | 2.54
 | Janitor | 1.23
-
-# API Reference
-
-A quick overview of all available Cull methods.
-
-| Method | Description |
-|---|---|
-| `Cull.new()` | Creates a new Cull instance. |
-| `Cull:Add(object, cleanupMethod?, key?)` | Adds an object to Cull and optionally assigns a custom cleanup method and key. |
-| `Cull:Get(key)` | Returns the object stored under the specified key. |
-| `Cull:Clone(instance)` | Clones an Instance and adds the clone to Cull. |
-| `Cull:Extend()` | Creates a child Cull instance that gets cleaned up when the parent is cleaned. |
-| `Cull:Connect(signal, fn)` | Connects a function to an RBXScriptSignal and automatically tracks the connection. |
-| `Cull:AttachToInstance(instance)` | Automatically destroys Cull when the specified Instance is destroyed. |
-| `Cull:Remove(key)` | Removes and cleans up the object stored under the specified key. |
-| `Cull:Pop(key)` | Removes and returns an object without cleaning it up. |
-| `Cull:Clean()` | Cleans up all tracked objects. The Cull instance can be reused afterward. |
-| `Cull:Destroy()` | Cleans up all tracked objects and permanently destroys the Cull instance. |
 
 # About AI
 
