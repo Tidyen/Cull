@@ -5,6 +5,12 @@
 # Cull
 🧹 Roblox cleanup library.⚡ Ultra fast and safer Janitor/Trove/Maid alternative.
 
+Cull isn't designed to be the fastest cleanup library at all costs.
+
+Instead, it focuses on making cleanup operations predictable and reliable, ensuring that one failure doesn't unnecessarily affect the rest of the cleanup process.
+
+Performance still matters, but reliability comes first.
+
 Inspired by Broom and Trove.
 
 [Broom](https://github.com/breadboardengineer1234/Broom) offers great performance, but I found some limitations in its reliability and lifecycle management. After encountering several issues while using existing cleanup libraries, I decided to create Cull to address them.
@@ -72,11 +78,11 @@ A quick overview of all available Cull methods.
 # Why use Cull?
 
 While using Broom and Trove, I encountered some issues that led me to create Cull.
-```
 
-### 1. An error during cleanup stops the entire cleanup process
+### 1. Error Isolation
 
 **With Broom:**
+
 ```luau
 local broom = Broom.new()
 broom:add(function()
@@ -113,7 +119,7 @@ cull:Clean()
 print("hello world") -- This still prints! Cull catches cleanup errors and warns with "Cull Cleanup failed" instead of stopping the entire process.
 ```
 
-### 2. Trove's `Destroy()` is just an alias for `Clean()`
+### 2. Proper Lifecycle Management
 
 **With Trove:**
 ```luau
@@ -149,7 +155,7 @@ end)
 cull:Destroy()
 ```
 
-### 3. A weird bug in Broom
+### 3. Independent Instance Creation
 
 **With Broom:**
 ```luau
@@ -225,8 +231,6 @@ tested on low-end laptop (ASUS TUF FX505DT with Ryzen 7 3750H)
 
 # About AI
 
-Just to clarify, Cull is not an AI Slop library. I wrote it myself, with some help from AI to improve performance and refine the code.
-
-The comments in the source code were also AI-written, but they're only there to explain what each function does and how to use it.
+I wrote the code myself, with some help from AI to improve performance and refine the implementation.
 
 And yes, I also use AI to fix my broken English grammar. 😂
