@@ -7,5 +7,6 @@ authors = ["yohei_yayoi"]
 repository = "https://github.com/yoheiyayoi/Cull"
 registry = "https://github.com/UpliftGames/wally-index"
 realm = "shared"
+exclude = ["benchmarks"]
 
 [dev-dependencies]
