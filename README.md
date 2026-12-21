@@ -36,16 +36,121 @@ wally = "https://github.com/UpliftGames/wally-index"
 
 # Using It
 ```luau
-local cleaner = Cull.new()
+local cull = Cull.new()
 
 local part = Instance.new("Part")
-cleaner:Add(part)
+cull:Add(part)
 
-cleaner:Clean() -- Cleans up all registered objects
-cleaner:Destroy() -- Cleans up and destroys the Cull instance
+cull:Clean() -- Cleans up all registered objects
+cull:Destroy() -- Cleans up and destroys the Cull instance
 
 -- Each function in the module also includes comments explaining how to use it
 ```
+
+# Why use Cull?
+
+While using Broom and Trove, I encountered some issues that led me to create Cull.
+
+### 1. An error during cleanup stops the entire cleanup process
+
+**With Broom:**
+```luau
+local broom = Broom.new()
+broom:add(function()
+    error("something went wrong!")
+end)
+
+broom:cleanup()
+print("hello world") -- This never prints because the cleanup process throws an error.
+```
+
+**With Trove:**
+
+Trove has the same issue.
+
+```luau
+local trove = Trove.new()
+trove:Add(function()
+    error("something went wrong!")
+end)
+
+trove:Clean()
+print("hello world") -- This never prints because the cleanup process throws an error.
+```
+
+**But with Cull:**
+
+```luau
+local cull = Cull.new()
+cull:Add(function()
+    error("something went wrong!")
+end)
+
+cull:Clean()
+print("hello world") -- This still prints! Cull catches cleanup errors and warns with "Cull Cleanup failed" instead of stopping the entire process.
+```
+
+### 2. Trove's `Destroy()` is just an alias for `Clean()`
+
+**With Trove:**
+```luau
+local trove = Trove.new()
+
+trove:Add(function()
+    print("hi")
+end)
+
+trove:Destroy()
+
+trove:Add(function()
+    print("i'm here") -- Still works! You can still add objects.
+end)
+
+trove:Destroy() -- Still works because Trove doesn't destroy itself.
+```
+
+**But with Cull:**
+```luau
+local cull = Cull.new()
+
+cull:Add(function()
+    print("hi")
+end)
+
+cull:Destroy() -- Destroys the Cull instance too!
+
+cull:Add(function()
+    print("i'm here") -- Attempt to call a missing method 'Add' on a table.
+end)
+
+cull:Destroy()
+```
+
+### 3. A weird bug in Broom
+
+**With Broom:**
+```luau
+local first = Broom.new()
+first:destroy()
+
+local second = Broom.new()
+print(first == second) -- true, BUT it should be false!
+```
+
+**With Cull:**
+```luau
+local first = Cull.new()
+first:Destroy()
+
+local second = Cull.new()
+print(first == second) -- false :)
+```
+
+### And More...
+
+By the way, I'm not claiming that my Cull library is completely bug-free.
+
+If you find any bugs, feel free to open an issue and let me know!
 
 # Benchmark
 Benchmark code : [Here](https://github.com/yoheiyayoi/Cull/blob/master/benchmarks/test.luau)
