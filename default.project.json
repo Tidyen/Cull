@@ -1,9 +1,6 @@
 {
   "name": "Cull",
   "tree": {
-    "$path": "src",
-    "DevPackages": {
-      "$path": "DevPackages"
-    }
+    "$path": "src"
   }
 }
