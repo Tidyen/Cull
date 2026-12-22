@@ -3,7 +3,7 @@
 
 -- Cull
 -- yoheiyayoi
--- December 20, 2026 (v1.1.0)
+-- December 22, 2026 (v1.2.0)
 
 --[=[
 	@class Cull
@@ -243,7 +243,10 @@ local function cleanObject(object: any, method: any)
 			task.defer(task.cancel, object)
 		end
 	elseif method then
-		object[method](object)
+		local cleanFn = object[method]
+		if cleanFn then
+			(cleanFn :: any)(object)
+		end
 	end
 end
 
