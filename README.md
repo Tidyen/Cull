@@ -65,9 +65,10 @@ A quick overview of all available Cull methods.
 |---|---|
 | `Cull.new()` | Creates a new Cull instance. |
 | `Cull:Add(object, cleanupMethod?, key?)` | Adds an object to Cull and optionally assigns a custom cleanup method and key. |
+| `Cull:Set(object, cleanupMethod?, key)` | Adds an object or replaces the existing object associated with the specified key, cleaning up the previous object. |
 | `Cull:Get(key)` | Returns the object stored under the specified key. |
 | `Cull:Clone(instance)` | Clones an Instance and adds the clone to Cull. |
-| `Cull:Extend()` | Creates a child Cull instance that gets cleaned up when the parent is cleaned. |
+| `Cull:Extend(key?)` | Creates a child Cull instance that gets cleaned up when the parent is cleaned. Optionally assigns a key to the child. |
 | `Cull:Connect(signal, fn)` | Connects a function to an RBXScriptSignal and automatically tracks the connection. |
 | `Cull:AttachToInstance(instance)` | Automatically destroys Cull when the specified Instance is destroyed. |
 | `Cull:Remove(key)` | Removes and cleans up the object stored under the specified key. |
