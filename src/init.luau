@@ -185,6 +185,36 @@ function Cull.Add<T>(self: Cull, object: T, cleanupMethod: string?, key: string?
 end
 
 --[=[
+	@param ... any -- Objects to track
+	Adds multiple objects to the Cull.
+
+	Each object is passed to `Cull:Add()` individually, so the same
+	cleanup detection and validation rules apply.
+
+	Objects that cannot be added will generate a warning and will be skipped.
+	Returns nothing.
+
+	```lua
+	cull:AddBulk(
+		Instance.new("Part"),
+		Instance.new("Sound"),
+		someConnection,
+		function()
+			print("Cleaned up")
+		end
+	)
+	```
+]=]
+function Cull.AddBulk<T...>(self: Cull, ...: T...)
+	local n = select("#", ...)
+	for i = 1, n do
+		local object = select(i, ...)
+		print(object)
+		self:Add(object)
+	end
+end
+
+--[=[
 	@param key any
 	@return any?
 	Returns the object stored under `key`, or `nil`.
