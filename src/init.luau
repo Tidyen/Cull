@@ -426,8 +426,10 @@ function Cull.AttachToInstance(self: Cull, ins: Instance)
 		return nil
 	end
 
-	return self:Connect(ins.Destroying, function()
-		self:Destroy()
+	return self:Connect(ins.AncestryChanged, function(_, parent)
+		if not parent or parent:IsDescendantOf(workspace) then
+			self:Destroy()
+		end
 	end)
 end
 
