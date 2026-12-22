@@ -92,6 +92,25 @@ local function getObjectCleanupMethod(object: any): (any?, string?)
 	return nil, `Failed to get cleanup function for object {objType}: {tostring(object)}`
 end
 
+local function cleanObject(object: any, method: any)
+	if method == INSTANCE_MARKER then
+		object:Destroy()
+	elseif method == CONNECTION_MARKER then
+		object:Disconnect()
+	elseif method == FN_MARKER then
+		object()
+	elseif method == THREAD_MARKER then
+		if coroutine.running() == object or not pcall(task.cancel, object) then
+			task.defer(task.cancel, object)
+		end
+	elseif method then
+		local cleanFn = object[method]
+		if cleanFn then
+			(cleanFn :: any)(object)
+		end
+	end
+end
+
 --// main
 
 local function detach(self: Cull, key: any, index: number)
@@ -215,6 +234,61 @@ function Cull.AddBulk<T...>(self: Cull, ...: T...)
 end
 
 --[=[
+	@param object any -- Object to track
+	@param cleanupMethod string? -- Optional cleanup method name override
+	@param key string -- Key used to identify the object
+	@return object: any
+
+	Adds an object to the Cull or replaces an existing object under the given key.
+
+	If the key already exists, the previous object is cleaned up before the new
+	object is registered.
+
+	```lua
+	cull:Set(Instance.new("Sound"), nil, "Music")
+	cull:Set(someTable, "Destroy", "Controller")
+	```
+]=]
+function Cull.Set<T>(self: Cull, object: T, cleanupMethod: string?, key: string): T
+	if self._cleaning then
+		warn("Cannot call Cull:Set() while cleaning", debug.traceback("", 2))
+		return object
+	end
+
+	if object == nil or typeof(key) ~= "string" or key == "" then
+		warn("Cull:Set() needs an object and a non-empty string key", debug.traceback("", 2))
+		return object
+	end
+
+	local index = self._keys[key]
+	if not index then
+		return self:Add(object, cleanupMethod, key)
+	end
+
+	local method: any, reason = cleanupMethod, nil
+	if not method then
+		method, reason = getObjectCleanupMethod(object)
+		if not method then
+			warn(reason, debug.traceback("", 2))
+			return (object :: any)
+		end
+	end
+
+	local objects = self._objects
+	local oldObject: any, oldMethod = objects[index], objects[index + 1]
+	objects[index], objects[index + 1] = object, method
+
+	if oldObject ~= object :: any then
+		local ok, err = pcall(cleanObject, oldObject, oldMethod)
+		if not ok then
+			onError(err)
+		end
+	end
+
+	return object :: any
+end
+
+--[=[
 	@param key any
 	@return any?
 	Returns the object stored under `key`, or `nil`.
@@ -243,41 +317,34 @@ function Cull.Clone<T>(self: Cull, object: T): T
 end
 
 --[=[
+	@param key string? -- Optional key to identify the child Cull
 	@return Cull
-	Creates a new Cull and adds it to this one. Cleaning the parent
-	cleans the child too. Does NOT copy any objects.
+	Creates a new Cull, adds it to this one, and returns it.
+	Cleaning or destroying the parent also cleans up the child.
+	Does NOT copy any objects.
+
+	If a key is provided, the child can be accessed or removed using that key.
 
 	```lua
 	local sub = cull:Extend()
-	cull:Clean() -- also cleans `sub`
+	local keyedSub = cull:Extend("SubCull")
+
+	cull:Remove("SubCull") -- Destroys the child Cull
+	cull:Clean() -- Also cleans `sub`
 	```
 ]=]
-function Cull.Extend(self: Cull): Cull
+function Cull.Extend(self: Cull, key: string?): Cull
 	if self._cleaning then
 		warn("Cannot call Cull:Extend() while cleaning", debug.traceback("", 2))
 		return nil :: any
 	end
 
-	return self:Add(Cull.new(), "Destroy")
-end
-
-local function cleanObject(object: any, method: any)
-	if method == INSTANCE_MARKER then
-		object:Destroy()
-	elseif method == CONNECTION_MARKER then
-		object:Disconnect()
-	elseif method == FN_MARKER then
-		object()
-	elseif method == THREAD_MARKER then
-		if coroutine.running() == object or not pcall(task.cancel, object) then
-			task.defer(task.cancel, object)
-		end
-	elseif method then
-		local cleanFn = object[method]
-		if cleanFn then
-			(cleanFn :: any)(object)
-		end
+	if key and typeof(key) ~= "string" or key == "" then
+		warn("Cull:Set() failed because key must be a non-empty string", debug.traceback("", 2))
+		return nil :: any
 	end
+
+	return self:Add(Cull.new(), "Destroy", key)
 end
 
 local function runCleanup(self: Cull, objects: { [any]: any }, n: number)
